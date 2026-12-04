@@ -1,32 +1,35 @@
-import json
 import os
 import sys
 
 
 EMOJI = "\U0001FAAB"
+EXPECTED_BYTES = b"\xf0\x9f\xaa\xab"
 
 
-def resolve_output_dir():
-    configured = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if configured:
-        return configured
-    return "/output"
+def encode_entry():
+    encoded = EMOJI.encode("utf-8")
+    if encoded != EXPECTED_BYTES:
+        raise ValueError("entry is not the expected single emoji")
+    if len(EMOJI) != 1:
+        raise ValueError("entry must be exactly one character")
+    return encoded
 
 
-def build_payload():
-    record = {"entry": EMOJI, "bytes": len(EMOJI.encode("utf-8"))}
-    return json.dumps(record, ensure_ascii=False)
+def output_path():
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    os.makedirs(out_dir, exist_ok=True)
+    return os.path.join(out_dir, "entry.txt")
 
 
 def main():
-    out_dir = resolve_output_dir()
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    payload = build_payload()
-    if json.loads(payload)["entry"] != EMOJI:
+    try:
+        encoded = encode_entry()
+    except ValueError as exc:
+        sys.stderr.write(str(exc) + "\n")
         return 1
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(EMOJI)
+    path = output_path()
+    with open(path, "wb") as handle:
+        handle.write(encoded)
     os.chmod(path, 0o644)
     return 0
 
